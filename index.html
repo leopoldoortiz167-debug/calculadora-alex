@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vías Bolivia - Control de Turnos</title>
+    <!-- Enlace al Manifest para PWA -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#1b4d3e">
+    <style>
+        :root {
+            --primary-color: #1b4d3e;
+            --secondary-color: #f4f6f8;
+            --accent-color: #d9534f;
+            --border-color: #ccc;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            background-color: var(--secondary-color);
+            margin: 0;
+            padding: 10px;
+            color: #333;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        h2, h3 {
+            text-align: center;
+            color: var(--primary-color);
+            margin: 5px 0 15px 0;
+        }
+        .header-info {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .header-info div {
+            flex: 1;
+        }
+        label {
+            font-size: 12px;
+            font-weight: bold;
+            display: block;
+            margin-bottom: 3px;
+        }
+        input, select {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .turno-section {
+            border: 2px solid var(--primary-color);
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 20px;
+            background: #fafafa;
+        }
+        .turno-title {
+            background: var(--primary-color);
+            color: white;
+            padding: 5px 10px;
+            font-weight: bold;
+            border-radius: 4px;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+            font-size: 13px;
+        }
+        th, td {
+            border: 1px solid var(--border-color);
+            padding: 6px;
+            text-align: center;
+        }
+        th {
+            background-color: #e2e8f0;
+            font-size: 12px;
+        }
+        input.calc-input {
+            width: 100%;
+            padding: 4px;
+            text-align: center;
+            font-size: 13px;
+        }
+        .turno-total {
+            text-align: right;
+            font-weight: bold;
+            font-size: 14px;
+            margin-top: 5px;
+        }
+        .grand-total {
+            background: #1b4d3e;
+            color: white;
+            padding: 12px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 6px;
+            margin-top: 15px;
+        }
+        .btn-save {
+            background-color: #28a745;
+            color: white;
+            border: none;
+            padding: 12px;
+            width: 100%;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+        .btn-save:hover {
+            background-color: #218838;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>VÍAS BOLIVIA</h2>
+    <h3>Registro Diario de Recaudación</h3>
+
+    <!-- Cabecera General -->
+    <div class="header-info">
+        <div>
+            <label>ESTACIÓN:</label>
+            <input type="text" id="estacion" value="Yucumo P">
+        </div>
+        <div>
+            <label>FECHA:</label>
+            <input type="date" id="fecha">
+        </div>
+    </div>
+
+    <!-- GENERADOR DE TURNOS (1 al 3) -->
+    <div id="turnos-container"></div>
+
+    <!-- GRAN TOTAL -->
+    <div class="grand-total">
+        TOTAL RECAUDACIÓN TRES TURNOS: <span id="granTotal">0</span> Bs
+    </div>
+
+    <button class="btn-save" onclick="guardarDatos()">Guardar Registro (Local)</button>
+</div>
+
+<script>
+    // Cortes fijos basados en tu imagen de Vías Bolivia
+    const cortesFijos = [2, 3, 4, 5, 10];
+    const turnosNombres = ["PRIMER TURNO", "SEGUNDO TURNO", "TERCER TURNO"];
+
+    function inicializarApp() {
+        // Poner fecha actual por defecto
+        document.getElementById('fecha').valueAsDate = new Date();
+
+        const container = document.getElementById('turnos-container');
+        let html = '';
+
+        turnosNombres.forEach((nombre, turnoIndex) => {
+            html += `
+                <div class="turno-section">
+                    <div class="turno-title">${nombre}</div>
+                    <div style="margin-bottom: 8px;">
+                        <label style="display:inline;">Recaudador: </label>
+                        <input type="text" id="recaudador_${turnoIndex}" placeholder="Nombre del recaudador" style="display:inline-block; width: 75%;">
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>DEL</th>
+                                <th>AL</th>
+                                <th>CANT.</th>
+                                <th>CORTE</th>
+                                <th>TOTAL BS</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            cortesFijos.forEach((corte, rowIndex) => {
+                html += `
+                    <tr>
+                        <td><input type="number" class="calc-input del" data-turno="${turnoIndex}" data-row="${rowIndex}" oninput="calcularTurno(${turnoIndex})"></td>
+                        <td><input type="number" class="calc-input al" data-turno="${turnoIndex}" data-row="${rowIndex}" oninput="calcularTurno(${turnoIndex})"></td>
+                        <td><span id="cant_${turnoIndex}_${rowIndex}">0</span></td>
+                        <td><strong>${corte}</strong></td>
+                        <td><span id="subtotal_${turnoIndex}_${rowIndex}">0</span></td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                        </tbody>
+                    </table>
+                    <div class="turno-total">
+                        Total Turno: <span id="totalTurno_${turnoIndex}">0</span> Bs
+                    </div>
+                </div>
+            `;
+        });
+
+        container.innerHTML = html;
+    }
+
+    function calcularTurno(turnoIndex) {
+        let sumaTurno = 0;
+
+        cortesFijos.forEach((corte, rowIndex) => {
+            const delInput = document.querySelector(`.del[data-turno="${turnoIndex}"][data-row="${rowIndex}"]`);
+            const alInput = document.querySelector(`.al[data-turno="${turnoIndex}"][data-row="${rowIndex}"]`);
+            
+            const del = parseInt(delInput.value) || 0;
+            const al = parseInt(alInput.value) || 0;
+
+            let cantidad = 0;
+            if (al >= del && del > 0) {
+                cantidad = (al - del) + 1; // Fórmula exacta: (AL - DEL) + 1
+            }
+
+            const subtotal = cantidad * corte;
+
+            document.getElementById(`cant_${turnoIndex}_${rowIndex}`).innerText = cantidad;
+            document.getElementById(`subtotal_${turnoIndex}_${rowIndex}`).innerText = subtotal;
+
+            sumaTurno += subtotal;
+        });
+
+        document.getElementById(`totalTurno_${turnoIndex}`).innerText = sumaTurno;
+        calcularGranTotal();
+    }
+
+    function calcularGranTotal() {
+        let granTotal = 0;
+        for (let i = 0; i < 3; i++) {
+            const totalTurnoText = document.getElementById(`totalTurno_${i}`).innerText;
+            granTotal += parseFloat(totalTurnoText) || 0;
+        }
+        document.getElementById('granTotal').innerText = granTotal;
+    }
+
+    function guardarDatos() {
+        const estacion = document.getElementById('estacion').value;
+        const fecha = document.getElementById('fecha').value;
+        const granTotal = document.getElementById('granTotal').innerText;
+
+        let resumen = `Estación: ${estacion}\nFecha: ${fecha}\n------------------\n`;
+        
+        for (let i = 0; i < 3; i++) {
+            const recaudador = document.getElementById(`recaudador_${i}`).value || "Sin nombre";
+            const totalTurno = document.getElementById(`totalTurno_${i}`).innerText;
+            resumen += `${turnosNombres[i]} (${recaudador}): ${totalTurno} Bs\n`;
+        }
+        resumen += `------------------\nGRAN TOTAL: ${granTotal} Bs`;
+
+        localStorage.setItem(`vias_bolivia_${fecha}`, resumen);
+        alert("¡Registro guardado con éxito en el dispositivo!\n\nResumen:\n\n" + resumen);
+    }
+
+    window.onload = inicializarApp;
+
+    // Registrar el Service Worker para funcionamiento offline
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js')
+                .then(reg => console.log('Service Worker registrado con éxito:', reg.scope))
+                .catch(err => console.log('Error al registrar el Service Worker:', err));
+        });
+    }
+</script>
+
+</body>
+</html>
